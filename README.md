@@ -1,41 +1,53 @@
-# Ask a second question about a CSV in a sandbox
+# Ask three questions about one CSV in a Python sandbox
 
-Which customer drove a month-over-month sales decline? Why did total sales drop by less than that customer did?
-
-This synthetic example writes one CSV, then runs two independent Python processes against it. North declined by $500, East declined by $50, and West gained $150. The second process opens the same file and verifies that total sales fell by $400, from $2,500 to $2,100. Amounts are stored as integer cents.
+Choose a Floo Agent Computer when an agent can reopen the saved CSV for each answer. A model can take a minute to ask the next question without needing a live Python process. If a follow-up needs a variable that exists only in a notebook kernel, use a stateful interpreter or explicitly preserve that process.
 
 ## Run locally
 
-Python 3.10+ is enough. No third-party packages, model key, or floo account.
+From this repository with Python 3.10 or later, choose a new filename for the export.
 
-```sh
-git clone https://github.com/getfloo/sandbox-csv-followup-example.git
-cd sandbox-csv-followup-example
-python3 replay.py
+```bash
+python3 replay.py --three-turns --save answer.csv
+python3 -m unittest -v
 ```
 
-Expected:
+The original `python3 replay.py` command still runs the first two calculations. The third uses the customer selected in the first reply. The controller copies the checked-in CSV into a temporary workspace once. It runs three fresh Python processes, skipping two 60-second waits locally. Every process checks the input digest before parsing those same bytes.
+
+| Question | Verified result |
+|---|---|
+| Which customer lost the most sales? | North fell $500. East fell $50 and West gained $150. |
+| What changed overall? | Sales went from $2,500 to $2,100, a $400 decline. |
+| Excluding the customer selected first, how did the others do? | The rest gained $100. |
+
+The export uses integer cents and LF line endings. After the workspace closes, open `answer.csv` to find these bytes.
 
 ```text
-by-customer {"East": -5000, "North": -50000, "West": 15000}
-total {"after_cents": 210000, "before_cents": 250000, "change_cents": -40000}
+excluded,other_change_cents
+North,10000
 ```
 
-The replay exits nonzero if either answer differs.
+SHA-256 values:
 
-## Run the same checks on floo
+```text
+sales.csv sha256 9099ad549d70ec614fd8cf724d2749d226496c3384de8dd5639c67623215acfb
+remaining.csv sha256 ee16ffb8a9d4e4ca5c6d9e0e9e7d77bf6f1932c46bc5ee67719b0aaddbbe523f
+```
 
-The hosted path needs an existing floo app with sandbox access and a `FLOO_API_KEY` in your environment. Set `FLOO_ORG_ID` if you need to select an org. Install the SDK in a clean Python environment, then pass the app name explicitly:
+Six tests include a same-length input change between questions, a truncated export and an existing output path. The expected values are specific to the synthetic data in this repository.
 
-```sh
+## Optional hosted run on Floo
+
+This spends credits. Use an existing app, set `FLOO_SANDBOX_APP` to its name and provide `FLOO_API_KEY` to the caller. Set `FLOO_ORG_ID` if needed. Use a fresh directory for the export.
+
+```bash
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install floo-sandbox==0.2.0
-python replay.py --floo-app YOUR_EXISTING_APP_NAME
+python -m pip install floo-sandbox==0.7.0
+python replay.py --three-turns --floo-app "${FLOO_SANDBOX_APP:?set an existing app name}" --save hosted-answer.csv
 ```
 
-The program uploads only the checked-in synthetic CSV and analysis script. It starts a sandbox with a 180-second timeout, runs both commands, and calls terminate even if the assertions fail. Running it can incur [sandbox usage charges](https://getfloo.com/pricing). See the [sandbox guide](https://getfloo.com/docs/guides/sandboxes) for authentication, limits, and cleanup.
+This path requests one small Agent Computer with outbound networking blocked, a 300-second lifetime and 30 seconds per command. It writes the CSV and script once each, waits 60 seconds twice on the caller, reads the verified result through the file API and calls `terminate(wait=True)` in `finally`. A missing cleanup response needs a separate status check.
 
-The local replay was verified. The hosted path uses the documented SDK but was not run for this release. This example checks reuse of a file across commands. It does not test VM shutdown, keeping Python variables in memory, latency, or provider cost.
+Local tests verify file reuse and exact output. They cannot prove hosted network isolation, VM detachment, billing or memory continuity. [Check attachment separately](https://getfloo.com/docs/guides/coding-agent-sandbox-setup#check-the-vm-state-on-floo) and [compare a stateful kernel](https://e2b.dev/resources/how-to-add-a-code-interpreter-to-your-app). For a chart, see [Build a CSV analysis agent](https://getfloo.com/blog/build-a-csv-analysis-agent).
 
-For an extended example with a chart, see [Build an agent that analyzes an uploaded CSV](https://getfloo.com/blog/build-a-csv-analysis-agent).
+Agent prompt: Verify the three answers and both digests. Explain why the $500 drop in North's sales produced a $400 total drop and what the caller must remember when Python exits.
