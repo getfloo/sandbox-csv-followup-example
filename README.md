@@ -51,3 +51,18 @@ This path requests one small Agent Computer with outbound networking blocked, a 
 Local tests verify file reuse and exact output. They cannot prove hosted network isolation, VM detachment, billing or memory continuity. [Check attachment separately](https://getfloo.com/docs/guides/coding-agent-sandbox-setup#check-the-vm-state-on-floo) and [compare a stateful kernel](https://e2b.dev/resources/how-to-add-a-code-interpreter-to-your-app). For a chart, see [Build a CSV analysis agent](https://getfloo.com/blog/build-a-csv-analysis-agent).
 
 Agent prompt: Verify the three answers and both digests. Explain why the $500 drop in North's sales produced a $400 total drop and what the caller must remember when Python exits.
+
+## Can a new process return the report to its owner?
+
+From this directory, run these two offline commands with Python 3.10 or later.
+
+```bash
+python3 recovery.py
+python3 -m unittest -v recovery_checks
+```
+
+The analysis processes exit before the download. The controller saves the small export in SQLite. The eight tests include a separate Python reader with no original variables. Both synthetic customers have the same report bytes. The controller still refuses the other customer's request, an expired session, a revoked grant and stale or damaged output.
+
+The fixture creates synthetic sessions. In an app, authenticate the caller on the server, use the server clock, and check membership, project, current revision and input digest on every download. Keep the job away from session records. The output digest detects a changed file. It cannot decide who may read it.
+
+The authorization decision covers one read at the database snapshot. Revocation cannot retract bytes already returned. The replay uses no hosted identity provider, real credentials or network requests.
